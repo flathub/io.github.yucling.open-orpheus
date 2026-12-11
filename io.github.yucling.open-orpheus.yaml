@@ -15,60 +15,100 @@ finish-args:
   - --share=network
   - --talk-name=org.kde.StatusNotifierWatcher
   - --own-name=io.github.yucling.OpenOrpheus
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.node24
 modules:
   - name: open-orpheus
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/node24/bin:/run/build/open-orpheus/.npm-prefix/bin:/run/build/open-orpheus/.rust/bin
+      append-path: /usr/lib/sdk/node24/bin:/run/build/open-orpheus/.toolchain/.rust/bin:/run/build/open-orpheus/.toolchain/.bin:/run/build/open-orpheus/.toolchain/.npm-prefix/bin
       env:
+        HOME: /run/build/open-orpheus/.home
         XDG_CACHE_HOME: /run/build/open-orpheus/flatpak-node/cache
+        CARGO_NET_OFFLINE: "true"
         ELECTRON_OFFLINE_BUILD: "1"
+      arch:
+        x86_64:
+          env:
+            PACKAGE_ARCH: amd64
+            NODE_ARCH: x64
+            NODE_FILE: node-v24.22.0-linux-x64.tar.xz
+            RUST_FILE: rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz
+            RUST_STD: rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
+            WASM_FILE: wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+            PNPM_WRAPPER: pnpm-12.23.0.tgz
+            PNPM_NATIVE: pnpm-exe-x86_64.tgz
+            PNPM_NATIVE_DIR: "@pnpm/exe.linux-x64"
+        aarch64:
+          env:
+            PACKAGE_ARCH: arm64
+            NODE_ARCH: arm64
+            NODE_FILE: node-v24.22.0-linux-arm64.tar.xz
+            RUST_FILE: rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz
+            RUST_STD: rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
+            WASM_FILE: wasm-bindgen-0.2.130-aarch64-unknown-linux-musl.tar.gz
+            PNPM_WRAPPER: pnpm-12.23.0.tgz
+            PNPM_NATIVE: pnpm-exe-aarch64.tgz
+            PNPM_NATIVE_DIR: "@pnpm/exe.linux-arm64"
     build-commands:
+      - mkdir -p .toolchain
+      - command -v node >/dev/null || { echo "node is required" >&2; exit 1; }
+      - tar xf "$RUST_FILE" -C .toolchain --no-same-owner
+      - .toolchain/rust-[0-9]*/install.sh "--prefix=$PWD/.toolchain/.rust" --without=rust-docs --disable-ldconfig
+      - tar xf "$RUST_STD" -C .toolchain --no-same-owner
+      - mkdir -p .toolchain/.rust/lib/rustlib
+      - cp -a .toolchain/rust-std-*/rust-std-wasm32-unknown-unknown/lib/rustlib/wasm32-unknown-unknown .toolchain/.rust/lib/rustlib/
+      - tar xf "$WASM_FILE" -C .toolchain --no-same-owner
+      - mv .toolchain/wasm-bindgen-*/wasm-bindgen .toolchain/
+      - mkdir -p .toolchain/.bin
+      - mv .toolchain/wasm-bindgen .toolchain/.bin/
+      - npm install -g --ignore-scripts --omit=optional --no-audit --no-fund --offline --no-update-notifier --prefix "$PWD/.toolchain/.npm-prefix" "./$PNPM_WRAPPER"
+      - install -d "$PWD/.toolchain/.npm-prefix/lib/node_modules/$PNPM_NATIVE_DIR"
+      - tar xf "$PNPM_NATIVE" -C "$PWD/.toolchain/.npm-prefix/lib/node_modules/$PNPM_NATIVE_DIR" --strip-components=1
+      - node "$PWD/.toolchain/.npm-prefix/lib/node_modules/pnpm/install.js"
       - cat cargo/config >> .cargo/config.toml
-      - "echo 'minimumReleaseAge: 0' >> pnpm-workspace.yaml"
-      - npm install -g --ignore-scripts --omit=optional --no-audit --no-fund
-        --offline --no-update-notifier --prefix
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix ./pnpm-12.23.0.tgz
-      - install -d
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix/lib/node_modules/@pnpm/exe.linux-$(node
-        -p process.arch)
-      - tar xf pnpm-exe-*.tgz -C
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix/lib/node_modules/@pnpm/exe.linux-$(node
-        -p process.arch) --strip-components=1
-      - node
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix/lib/node_modules/pnpm/install.js
-      - pnpm install --offline --frozen-lockfile --store-dir
-        $FLATPAK_BUILDER_BUILDDIR/flatpak-node/pnpm-store
-      - tar xf wasm-bindgen-*.tar.gz
-      - install -Dm755 wasm-bindgen-*/wasm-bindgen
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix/bin/wasm-bindgen
-      - install -Dm755 wasm-bindgen-*/wasm-bindgen-test-runner
-        $FLATPAK_BUILDER_BUILDDIR/.npm-prefix/bin/wasm-bindgen-test-runner ||
-        true
-      - tar xf rust-1.100.1-*.tar.xz
-      - ./rust-1.100.1-*/install.sh --prefix=$FLATPAK_BUILDER_BUILDDIR/.rust
-        --without=rust-docs --disable-ldconfig
-      - tar xf rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
-      - cp -r
-        rust-std-1.100.1-wasm32-unknown-unknown/rust-std-wasm32-unknown-unknown/lib/rustlib/wasm32-unknown-unknown
-        $FLATPAK_BUILDER_BUILDDIR/.rust/lib/rustlib/wasm32-unknown-unknown
+      - "printf '\\nminimumReleaseAge: 0\\n' >> pnpm-workspace.yaml"
+      - pnpm install --offline --frozen-lockfile --store-dir "$PWD/flatpak-node/pnpm-store"
+      - export ORIGINAL_RUSTFLAGS="${RUSTFLAGS:-}"
+      - export RUSTFLAGS="$(printf '%s' "${RUSTFLAGS:-}" | sed 's|-Clink-arg=-specs=/usr/lib/rpm/redhat/redhat-package-notes||g')"
       - SKIP_PLATFORM_VARIANT=1 pnpm run build:modules
+      - export RUSTFLAGS="$ORIGINAL_RUSTFLAGS"
       - pnpm run package
-      - node tools/scripts/build-scaffold.ts /app --name open-orpheus
-        --desktop-name io.github.yucling.open-orpheus --icon-app-name
-        io.github.yucling.open-orpheus --app-path /lib/open-orpheus --icons-path
-        /share/icons/hicolor --desktop-path /share/applications --symlink-path
-        /bin/open-orpheus --with-zypak-wrapper
-      - install -d /app/lib/open-orpheus
-      - cp -r out/open-orpheus-linux-*/. /app/lib/open-orpheus/
-      - install -Dm644 tools/packaging/flatpak/metainfo.xml
-        /app/share/metainfo/io.github.yucling.open-orpheus.metainfo.xml
+      - rm -rf packaging/stage
+      - mkdir -p packaging/stage
+      - node packaging/scripts/build-scaffold.ts packaging/stage --name open-orpheus --desktop-name io.github.yucling.open-orpheus --icon-app-name io.github.yucling.open-orpheus --app-path /lib/open-orpheus --icons-path /share/icons/hicolor --desktop-path /share/applications --symlink-path /bin/open-orpheus --with-zypak-wrapper
+      - mkdir -p packaging/stage/lib/open-orpheus
+      - cp -a out/open-orpheus-linux-*/. packaging/stage/lib/open-orpheus/
+      - cp -a packaging/stage/. /app/
+      - install -Dm644 packaging/templates/metainfo.xml /app/share/metainfo/io.github.yucling.open-orpheus.metainfo.xml
     sources:
       - generated-node-sources.json
       - type: file
+        url: https://static.rust-lang.org/dist/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz
+        sha256: cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
+        only-arches:
+          - x86_64
+      - type: file
+        url: https://static.rust-lang.org/dist/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz
+        sha256: 480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153
+        only-arches:
+          - aarch64
+      - type: file
+        url: https://static.rust-lang.org/dist/rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
+        sha256: 8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1
+      - type: file
+        url: https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+        sha256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
+        only-arches:
+          - x86_64
+      - type: file
+        url: https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-aarch64-unknown-linux-musl.tar.gz
+        sha256: 99ffc93ce80081b91632e2b539b782821a8f3439ab0fddc645287462b2f55d3d
+        only-arches:
+          - aarch64
+      - type: file
         url: https://registry.npmjs.org/pnpm/-/pnpm-12.23.0.tgz
         sha512: 02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975
-        dest-filename: pnpm-12.23.0.tgz
       - type: file
         url: https://registry.npmjs.org/@pnpm/exe.linux-x64/-/exe.linux-x64-12.23.0.tgz
         sha512: beefcdd67509c4b034208ba66f12ffad1ea578603efbe4906345cbfb928f2753b6932bf32682d060bd626cb18eed346ab19f74c1c95ba047612085afaf742c8a
@@ -82,40 +122,10 @@ modules:
         only-arches:
           - aarch64
       - generated-cargo-sources.json
-      - type: file
-        url: https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
-        sha256: 9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f
-        dest-filename: wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
-        only-arches:
-          - x86_64
-      - type: file
-        url: https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-aarch64-unknown-linux-gnu.tar.gz
-        sha256: cc8dd8e90aa9111758168d30c63a14b7f0276997d9d60d3e160a1fb5e7d3b919
-        dest-filename: wasm-bindgen-0.2.130-aarch64-unknown-linux-gnu.tar.gz
-        only-arches:
-          - aarch64
-      - type: file
-        url: https://static.rust-lang.org/dist/rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz
-        sha256: cf0d1dc00dbccc0bc63ec0bdb3da8bafe3e969cb3fbfa36dc5e6205467a50fea
-        dest-filename: rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz
-        only-arches:
-          - x86_64
-      - type: file
-        url: https://static.rust-lang.org/dist/rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz
-        sha256: 480fe52727ce7372f0b2597c24e462bb3f25d1dc534a05c3e003cf7254e69153
-        dest-filename: rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz
-        only-arches:
-          - aarch64
-      - type: file
-        url: https://static.rust-lang.org/dist/rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
-        sha256: 8021de8ffd8f11cd1f745fc9ea3cb3f48f6f4de453684aea7fd6e6d75c37a1f1
-        dest-filename: rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
       - type: archive
-        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.0.tar.gz
-        sha256: b92c8ef2080c662685ed0b11b92c4d730d24385a60c406f5a7fad61b5fc719b8
+        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.1.tar.gz
+        sha256: d2576a72d8c9da1675e8b770b963f4033debeac0e5f0f8251cd8a7828043294e
       - type: git
         url: https://github.com/open-orpheus/example-plugin.git
         commit: 4e0a2ae42a3b86fb6a70516b3fa337d8f6ad5e4d
         dest: packages/plugin-builtin-example-plugin
-sdk-extensions:
-  - org.freedesktop.Sdk.Extension.node24
