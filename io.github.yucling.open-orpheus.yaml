@@ -21,7 +21,7 @@ modules:
   - name: open-orpheus
     buildsystem: simple
     build-options:
-      append-path: /usr/lib/sdk/node24/bin:/run/build/open-orpheus/.toolchain/.rust/bin:/run/build/open-orpheus/.toolchain/.bin:/run/build/open-orpheus/.toolchain/.npm-prefix/bin
+      append-path: /usr/lib/sdk/node24/bin:/run/build/open-orpheus/.toolchain/.rust/bin:/run/build/open-orpheus/.toolchain/.bin:/run/build/open-orpheus/.toolchain/.binaryen/bin:/run/build/open-orpheus/.toolchain/.npm-prefix/bin
       env:
         HOME: /run/build/open-orpheus/.home
         XDG_CACHE_HOME: /run/build/open-orpheus/flatpak-node/cache
@@ -36,6 +36,7 @@ modules:
             RUST_FILE: rust-1.100.1-x86_64-unknown-linux-gnu.tar.xz
             RUST_STD: rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
             WASM_FILE: wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz
+            BINARYEN_FILE: binaryen-version_134.a-x86_64-linux.tar.gz
             PNPM_WRAPPER: pnpm-12.23.0.tgz
             PNPM_NATIVE: pnpm-exe-x86_64.tgz
             PNPM_NATIVE_DIR: "@pnpm/exe.linux-x64"
@@ -47,6 +48,7 @@ modules:
             RUST_FILE: rust-1.100.1-aarch64-unknown-linux-gnu.tar.xz
             RUST_STD: rust-std-1.100.1-wasm32-unknown-unknown.tar.xz
             WASM_FILE: wasm-bindgen-0.2.130-aarch64-unknown-linux-musl.tar.gz
+            BINARYEN_FILE: binaryen-version_134.a-aarch64-linux.tar.gz
             PNPM_WRAPPER: pnpm-12.23.0.tgz
             PNPM_NATIVE: pnpm-exe-aarch64.tgz
             PNPM_NATIVE_DIR: "@pnpm/exe.linux-arm64"
@@ -62,6 +64,8 @@ modules:
       - mv .toolchain/wasm-bindgen-*/wasm-bindgen .toolchain/
       - mkdir -p .toolchain/.bin
       - mv .toolchain/wasm-bindgen .toolchain/.bin/
+      - tar xf "$BINARYEN_FILE" -C .toolchain --no-same-owner
+      - mv .toolchain/binaryen-version_* .toolchain/.binaryen
       - npm install -g --ignore-scripts --omit=optional --no-audit --no-fund --offline --no-update-notifier --prefix "$PWD/.toolchain/.npm-prefix" "./$PNPM_WRAPPER"
       - install -d "$PWD/.toolchain/.npm-prefix/lib/node_modules/$PNPM_NATIVE_DIR"
       - tar xf "$PNPM_NATIVE" -C "$PWD/.toolchain/.npm-prefix/lib/node_modules/$PNPM_NATIVE_DIR" --strip-components=1
@@ -107,6 +111,16 @@ modules:
         only-arches:
           - aarch64
       - type: file
+        url: https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz
+        sha256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        only-arches:
+          - x86_64
+      - type: file
+        url: https://github.com/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-aarch64-linux.tar.gz
+        sha256: 9dee1c7735f4aaff2a18bd62b6087147f49dff66e709de436ffa7560a208c4df
+        only-arches:
+          - aarch64
+      - type: file
         url: https://registry.npmjs.org/pnpm/-/pnpm-12.23.0.tgz
         sha512: 02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975
       - type: file
@@ -123,8 +137,8 @@ modules:
           - aarch64
       - generated-cargo-sources.json
       - type: archive
-        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.1.tar.gz
-        sha256: d2576a72d8c9da1675e8b770b963f4033debeac0e5f0f8251cd8a7828043294e
+        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.2.tar.gz
+        sha256: bcec7df91236f7e7bf30714ca332b35ea927ccbb38dc237b0e368a231deb4681
       - type: git
         url: https://github.com/open-orpheus/example-plugin.git
         commit: 4e0a2ae42a3b86fb6a70516b3fa337d8f6ad5e4d
