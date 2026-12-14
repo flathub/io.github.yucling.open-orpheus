@@ -83,6 +83,7 @@ modules:
       - node packaging/scripts/build-scaffold.ts packaging/stage --name open-orpheus --desktop-name io.github.yucling.open-orpheus --icon-app-name io.github.yucling.open-orpheus --app-path /lib/open-orpheus --icons-path /share/icons/hicolor --desktop-path /share/applications --symlink-path /bin/open-orpheus --with-zypak-wrapper
       - mkdir -p packaging/stage/lib/open-orpheus
       - cp -a out/open-orpheus-linux-*/. packaging/stage/lib/open-orpheus/
+      - chmod 0755 packaging/stage/lib/open-orpheus
       - cp -a packaging/stage/. /app/
       - install -Dm644 packaging/templates/metainfo.xml /app/share/metainfo/io.github.yucling.open-orpheus.metainfo.xml
     sources:
@@ -137,8 +138,8 @@ modules:
           - aarch64
       - generated-cargo-sources.json
       - type: archive
-        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.2.tar.gz
-        sha256: bcec7df91236f7e7bf30714ca332b35ea927ccbb38dc237b0e368a231deb4681
+        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.3.tar.gz
+        sha256: ad8d3816a13459b13da262e13717c65798a841063d872568fcef7bd3ae5374aa
       - type: git
         url: https://github.com/open-orpheus/example-plugin.git
         commit: 4e0a2ae42a3b86fb6a70516b3fa337d8f6ad5e4d
