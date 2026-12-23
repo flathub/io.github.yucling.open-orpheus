@@ -138,9 +138,9 @@ modules:
           - aarch64
       - generated-cargo-sources.json
       - type: archive
-        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.3.tar.gz
-        sha256: ad8d3816a13459b13da262e13717c65798a841063d872568fcef7bd3ae5374aa
+        url: https://github.com/YUCLing/open-orpheus/archive/refs/tags/v0.22.4.tar.gz
+        sha256: 9b70c1966bba28baf56e0d73c0146f717202e5a164913dd6616eba49f0969845
       - type: git
         url: https://github.com/open-orpheus/example-plugin.git
-        commit: 4e0a2ae42a3b86fb6a70516b3fa337d8f6ad5e4d
+        commit: f0b255537e39955b86e59049de5a1f6377ca7201
         dest: packages/plugin-builtin-example-plugin
